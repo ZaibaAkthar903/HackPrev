@@ -1,0 +1,390 @@
+﻿import asyncio
+import time
+from datetime import datetime
+from collections import deque
+
+
+class SecurityEngine:
+
+    def __init__(self):
+        self.max_concurrent_requests = 10
+        self.normal_concurrent_limit = 8
+        self.critical_concurrent_limit = 2
+        self.max_queue_size = 20
+
+        self.max_resource_budget = 100
+        self.critical_reserve = 20
+
+        self.used_budget = 0
+        self.window_start = time.monotonic()
+        self.window_seconds = 60
+
+        self.active_requests = 0
+        self.normal_active = 0
+        self.critical_active = 0
+
+        self.queued_requests = 0
+        self.critical_queued = 0
+
+        self.accepted_requests = 0
+        self.rejected_requests = 0
+        self.critical_requests = 0
+
+        self.burst_window_seconds = 5
+        self.max_requests_per_window = 30
+        self.recent_requests = deque()
+
+        self.identity_window_seconds = 10
+        self.max_unique_emails = 5
+        self.max_unique_ips = 4
+        self.recent_activity = deque(maxlen=500)
+
+        self.security_events = deque(maxlen=100)
+
+        self.latest_reasoning = {
+            "status": "READY",
+            "risk_level": "LOW",
+            "decision": "WAITING",
+            "summary": "Waiting for incoming requests.",
+            "evidence": [],
+            "timestamp": datetime.utcnow().isoformat() + "Z"
+        }
+
+        self.lock = asyncio.Lock()
+        self.normal_semaphore = asyncio.Semaphore(8)
+        self.critical_semaphore = asyncio.Semaphore(2)
+
+    def update_reasoning(self, status, risk, decision, summary, evidence):
+        self.latest_reasoning = {
+            "status": status,
+            "risk_level": risk,
+            "decision": decision,
+            "summary": summary,
+            "evidence": evidence,
+            "timestamp": datetime.utcnow().isoformat() + "Z"
+        }
+
+    def record_event(self, event_type, message, cost):
+        self.security_events.appendleft({
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "event_type": event_type,
+            "message": message,
+            "resource_cost": cost,
+            "status": "BLOCKED",
+            "reasoning": dict(self.latest_reasoning)
+        })
+
+    def reject_request(self, event_type, message, cost):
+        self.rejected_requests += 1
+        self.record_event(event_type, message, cost)
+        return False, message
+
+    def get_reasoning(self):
+        return dict(self.latest_reasoning)
+
+    async def check_and_acquire(
+        self, cost=1, priority="normal", email=None, source_ip=None
+    ):
+
+        try:
+            cost = int(cost)
+        except (ValueError, TypeError):
+            async with self.lock:
+                self.update_reasoning(
+                    "DETECTED", "MEDIUM", "BLOCKED",
+                    "Invalid resource cost received.",
+                    ["Resource cost must be an integer."]
+                )
+                return self.reject_request(
+                    "INVALID_COST", "Resource cost must be an integer", cost
+                )
+
+        if not isinstance(priority, str):
+            priority = ""
+
+        priority = priority.lower()
+
+        if priority not in ("normal", "critical"):
+            async with self.lock:
+                self.update_reasoning(
+                    "DETECTED", "MEDIUM", "BLOCKED",
+                    "Invalid request priority received.",
+                    ["Priority must be normal or critical."]
+                )
+                return self.reject_request(
+                    "INVALID_PRIORITY",
+                    "Priority must be normal or critical",
+                    cost
+                )
+
+        is_critical = priority == "critical"
+        semaphore = self.critical_semaphore if is_critical else self.normal_semaphore
+
+        email = email.strip().lower() if isinstance(email, str) else ""
+        source_ip = str(source_ip).strip() if source_ip else ""
+
+        waiting = False
+
+        async with self.lock:
+
+            now = time.monotonic()
+
+            if now - self.window_start >= self.window_seconds:
+                self.window_start = now
+                self.used_budget = 0
+
+            while self.recent_requests and now - self.recent_requests[0] >= self.burst_window_seconds:
+                self.recent_requests.popleft()
+
+            while self.recent_activity and now - self.recent_activity[0]["time"] >= self.identity_window_seconds:
+                self.recent_activity.popleft()
+
+            self.recent_activity.append({
+                "time": now,
+                "email": email,
+                "ip": source_ip
+            })
+
+            unique_emails = set(
+                item["email"] for item in self.recent_activity if item["email"]
+            )
+            unique_ips = set(
+                item["ip"] for item in self.recent_activity if item["ip"]
+            )
+
+            evidence = []
+
+            if len(unique_emails) >= self.max_unique_emails:
+                evidence.append(
+                    "{} different email identities detected in {} seconds.".format(
+                        len(unique_emails), self.identity_window_seconds
+                    )
+                )
+
+            if len(unique_ips) >= self.max_unique_ips:
+                evidence.append(
+                    "{} different source IP addresses detected in {} seconds.".format(
+                        len(unique_ips), self.identity_window_seconds
+                    )
+                )
+
+            if evidence:
+                self.update_reasoning(
+                    "DETECTED", "HIGH", "BLOCKED",
+                    "Possible identity or IP rotation detected. "
+                    "This pattern may indicate rate-limit evasion.",
+                    evidence
+                )
+                return self.reject_request(
+                    "IDENTITY_ROTATION",
+                    "Suspicious identity or IP variation detected",
+                    cost
+                )
+
+            if len(self.recent_requests) >= self.max_requests_per_window:
+                self.update_reasoning(
+                    "DETECTED", "HIGH", "BLOCKED",
+                    "Request burst exceeded the configured protection threshold.",
+                    [
+                        "{} requests detected within {} seconds.".format(
+                            len(self.recent_requests), self.burst_window_seconds
+                        ),
+                        "Configured limit: {} requests.".format(
+                            self.max_requests_per_window
+                        )
+                    ]
+                )
+                return self.reject_request(
+                    "BURST_ATTACK", "Too many requests in a short time", cost
+                )
+
+            self.recent_requests.append(now)
+
+            if cost < 1 or cost > self.max_resource_budget:
+                self.update_reasoning(
+                    "DETECTED", "HIGH", "BLOCKED",
+                    "Resource cost is outside the permitted range.",
+                    [
+                        "Requested cost: {}.".format(cost),
+                        "Allowed range: 1 to {}.".format(self.max_resource_budget)
+                    ]
+                )
+                return self.reject_request(
+                    "RESOURCE_ABUSE",
+                    "Invalid or excessive resource cost",
+                    cost
+                )
+
+            budget_limit = (
+                self.max_resource_budget if is_critical
+                else self.max_resource_budget - self.critical_reserve
+            )
+
+            if self.used_budget + cost > budget_limit:
+                self.update_reasoning(
+                    "DETECTED", "HIGH", "BLOCKED",
+                    "Insufficient resource budget for this request.",
+                    [
+                        "Current usage: {}.".format(self.used_budget),
+                        "Requested cost: {}.".format(cost),
+                        "Allowed budget: {}.".format(budget_limit)
+                    ]
+                )
+                return self.reject_request(
+                    "RESOURCE_BUDGET_EXCEEDED",
+                    "Insufficient resource budget for this request",
+                    cost
+                )
+
+            if semaphore.locked():
+                if self.queued_requests >= self.max_queue_size:
+                    self.update_reasoning(
+                        "DETECTED", "HIGH", "BLOCKED",
+                        "The request queue has reached its maximum capacity.",
+                        [
+                            "Current queue: {}.".format(self.queued_requests),
+                            "Maximum queue: {}.".format(self.max_queue_size)
+                        ]
+                    )
+                    return self.reject_request(
+                        "QUEUE_FULL", "Server queue is full", cost
+                    )
+
+                self.queued_requests += 1
+                if is_critical:
+                    self.critical_queued += 1
+                waiting = True
+
+            self.used_budget += cost
+
+        try:
+            await asyncio.wait_for(semaphore.acquire(), timeout=5)
+
+        except asyncio.TimeoutError:
+            async with self.lock:
+                if waiting:
+                    self.queued_requests = max(0, self.queued_requests - 1)
+                    if is_critical:
+                        self.critical_queued = max(0, self.critical_queued - 1)
+
+                self.used_budget = max(0, self.used_budget - cost)
+
+                self.update_reasoning(
+                    "DETECTED", "MEDIUM", "BLOCKED",
+                    "Request could not obtain an available processing slot.",
+                    ["Queue waiting time exceeded 5 seconds."]
+                )
+                return self.reject_request(
+                    "QUEUE_TIMEOUT", "Request timed out while waiting", cost
+                )
+
+        except BaseException:
+            async with self.lock:
+                if waiting:
+                    self.queued_requests = max(0, self.queued_requests - 1)
+                    if is_critical:
+                        self.critical_queued = max(0, self.critical_queued - 1)
+
+                self.used_budget = max(0, self.used_budget - cost)
+            raise
+
+        async with self.lock:
+            if waiting:
+                self.queued_requests = max(0, self.queued_requests - 1)
+                if is_critical:
+                    self.critical_queued = max(0, self.critical_queued - 1)
+
+            self.active_requests += 1
+            self.accepted_requests += 1
+
+            if is_critical:
+                self.critical_active += 1
+                self.critical_requests += 1
+            else:
+                self.normal_active += 1
+
+            self.update_reasoning(
+                "ANALYSED", "LOW", "ACCEPTED",
+                "No configured identity, IP, burst or resource-abuse "
+                "threshold was triggered for this request.",
+                [
+                    "Observed email identities: {}.".format(len(unique_emails)),
+                    "Observed source IP addresses: {}.".format(len(unique_ips)),
+                    "Resource cost: {}.".format(cost),
+                    "Request passed the configured protection checks."
+                ]
+            )
+
+        return True, "Request accepted"
+
+    async def release(self, priority="normal"):
+        async with self.lock:
+            if priority == "critical":
+                if self.critical_active > 0:
+                    self.critical_active -= 1
+                    self.active_requests -= 1
+                    self.critical_semaphore.release()
+            else:
+                if self.normal_active > 0:
+                    self.normal_active -= 1
+                    self.active_requests -= 1
+                    self.normal_semaphore.release()
+
+    async def reset_stats(self):
+        async with self.lock:
+            if self.active_requests > 0 or self.queued_requests > 0:
+                return {
+                    "status": "ERROR",
+                    "message": "Cannot reset while requests are active or queued"
+                }
+
+            self.used_budget = 0
+            self.window_start = time.monotonic()
+            self.accepted_requests = 0
+            self.rejected_requests = 0
+            self.critical_requests = 0
+            self.recent_requests.clear()
+            self.recent_activity.clear()
+            self.security_events.clear()
+
+            self.update_reasoning(
+                "READY", "LOW", "WAITING",
+                "Security statistics and activity history reset.", []
+            )
+
+            return {
+                "status": "SUCCESS",
+                "message": "Demonstration statistics reset successfully"
+            }
+
+    def get_stats(self):
+        return {
+            "total_requests": self.accepted_requests + self.rejected_requests,
+            "active_requests": self.active_requests,
+            "normal_active": self.normal_active,
+            "critical_active": self.critical_active,
+            "accepted_requests": self.accepted_requests,
+            "rejected_requests": self.rejected_requests,
+            "critical_requests": self.critical_requests,
+            "used_budget": self.used_budget,
+            "max_budget": self.max_resource_budget,
+            "critical_reserve": self.critical_reserve,
+            "normal_budget_limit": self.max_resource_budget - self.critical_reserve,
+            "queue_size": self.queued_requests,
+            "critical_queue_size": self.critical_queued,
+            "critical_queued": self.critical_queued,
+            "max_queue_size": self.max_queue_size,
+            "max_concurrent": self.max_concurrent_requests,
+            "max_concurrent_requests": self.max_concurrent_requests,
+            "normal_concurrent_limit": self.normal_concurrent_limit,
+            "critical_concurrent_limit": self.critical_concurrent_limit,
+            "burst_limit": self.max_requests_per_window,
+            "burst_window": self.burst_window_seconds,
+            "recent_requests": len(self.recent_requests)
+        }
+
+    def get_events(self):
+        return list(self.security_events)
+
+
+security_engine = SecurityEngine()

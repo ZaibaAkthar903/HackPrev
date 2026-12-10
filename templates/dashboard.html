@@ -1,0 +1,552 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HACKPREV | Security Operations Center</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --bg:#050d18;
+  --panel:#0c1a2a;
+  --panel2:#102238;
+  --border:#1c3b50;
+  --green:#00e6a0;
+  --blue:#12c9ff;
+  --red:#ff5265;
+  --yellow:#ffc94a;
+  --muted:#8da8c0;
+  --white:#eef7ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,Segoe UI,Arial,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:205px;flex-shrink:0;background:#081625;border-right:1px solid var(--border);padding:22px 12px;position:fixed;inset:0 auto 0 0;z-index:5}
+.logo-icon{font-size:42px;color:var(--green);text-align:center;margin:10px 0 28px}
+.brand{font-size:22px;font-weight:900;letter-spacing:3px;color:var(--green);text-align:center}
+.nav{display:grid;gap:9px}
+.nav a{color:#c6d8e8;text-decoration:none;padding:13px 12px;border-radius:8px;font-size:13px;display:flex;gap:12px;align-items:center}
+.nav a:hover,.nav a.active{background:#073d39;color:var(--green)}
+.nav-icon{font-size:18px;width:22px;text-align:center}
+.main{margin-left:205px;width:calc(100% - 205px);padding:22px 25px 30px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--border);padding-bottom:18px}
+.brandline{font-size:31px;font-weight:900;letter-spacing:3px}
+.brandline span{color:var(--green)}
+.tagline{color:var(--muted);font-size:11px;letter-spacing:2px;margin-top:4px}
+.status-pill{border:1px solid var(--green);color:var(--green);padding:10px 17px;border-radius:30px;font-size:12px;font-weight:700}
+.status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:8px;box-shadow:0 0 12px var(--green)}
+.clock{color:var(--muted);font-size:12px}
+.hero{padding:23px 5px 18px;position:relative}
+.eyebrow{color:var(--green);font-size:13px;font-weight:800;letter-spacing:1px}
+h1{font-size:30px;margin:8px 0}
+.subtitle{color:var(--muted);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card,.panel{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--border);border-radius:13px}
+.card{padding:20px;min-height:128px;position:relative;overflow:hidden}
+.card-label{font-size:13px;color:#b5cce0}
+.card-value{font-size:35px;font-weight:800;margin:10px 0}
+.card-foot{font-size:11px;color:var(--muted)}
+.card-icon{position:absolute;right:17px;top:18px;font-size:27px;opacity:.85}
+.green{color:var(--green)}.blue{color:var(--blue)}.red{color:var(--red)}.yellow{color:var(--yellow)}
+.panel{padding:19px;margin-top:18px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
+.panel-title{font-size:18px;font-weight:800}
+.panel-sub{font-size:12px;color:var(--muted);margin-top:5px}
+.live{font-size:10px;color:var(--green);background:#063a32;padding:9px 13px;border-radius:6px}
+.two-col{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
+.priority-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.priority-card{background:#14273a;border:1px solid #29445b;border-radius:10px;padding:15px}
+.priority-card h3{font-size:13px;margin:0 0 9px}
+.priority-number{font-size:27px;font-weight:800}
+.priority-foot{font-size:12px;margin-top:5px;color:#c2d5e5}
+.progress{height:8px;background:#263d51;border-radius:20px;margin-top:12px;overflow:hidden}
+.progress span{height:100%;display:block;border-radius:20px;background:var(--green);width:0%;transition:width .3s}
+.chart-wrap{height:250px;position:relative}
+.sim-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:15px}
+.field{margin-bottom:12px}
+.field label{display:block;color:#b8ccdf;font-size:12px;margin-bottom:7px}
+.field input,.field select{width:100%;padding:11px;background:#071421;color:white;border:1px solid #31516b;border-radius:7px;outline:none}
+.field input:focus,.field select:focus{border-color:var(--green)}
+.btn-row{display:flex;gap:9px;flex-wrap:wrap}
+.btn{border:0;border-radius:7px;padding:11px 15px;font-weight:800;font-size:12px}
+.btn-primary{background:var(--green);color:#032319}
+.btn-secondary{background:#073c37;color:var(--green);border:1px solid var(--green)}
+.btn:hover{filter:brightness(1.12)}
+.result{background:#062d2b;border:1px solid #08765f;border-radius:10px;padding:17px;min-height:150px;font-size:13px;line-height:1.8}
+.result strong{color:var(--green)}
+.budget-center{display:flex;align-items:center;gap:20px;justify-content:center;padding:15px 0}
+.donut{width:130px;height:130px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) 0deg,#17364a 0deg);position:relative;flex-shrink:0}
+.donut:before{content:"";position:absolute;width:94px;height:94px;border-radius:50%;background:var(--panel)}
+.donut strong{z-index:1;font-size:23px}
+.budget-text{font-size:13px;line-height:2;color:#d6e6f4}
+.event-list{display:grid;gap:0}
+.event{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #1d3448;font-size:12px}
+.event:last-child{border:0}
+.event-time{color:var(--muted);white-space:nowrap}
+.event-message{flex:1}
+.tag{font-size:10px;padding:5px 8px;border-radius:20px;background:#3a1821;color:#ff7887}
+.tag.info{background:#063b32;color:var(--green)}
+.tag.warning{background:#443719;color:var(--yellow)}
+.section-anchor{scroll-margin-top:15px}
+footer{border-top:1px solid var(--border);margin-top:20px;padding:15px 5px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:10px}
+.small-link{color:var(--green);text-decoration:none}
+.mobile-menu{display:none}
+@media(max-width:1050px){
+ .cards{grid-template-columns:repeat(2,1fr)}
+ .two-col{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+ .sidebar{position:static;width:100%;height:auto;padding:12px}
+ .logo-icon{display:none}.brand{margin-bottom:12px}
+ .nav{display:flex;overflow-x:auto}.nav a{white-space:nowrap;padding:10px}
+ .layout{display:block}.main{margin:0;width:100%;padding:14px}
+ .topbar{align-items:flex-start;flex-direction:column}
+ .brandline{font-size:25px}.cards{grid-template-columns:1fr 1fr}
+ .sim-grid{grid-template-columns:1fr}
+ .clock{display:none}
+}
+@media(max-width:420px){.cards{grid-template-columns:1fr}.priority-grid{grid-template-columns:1fr}}
+/* HACKPREV SINGLE PAGE NAVIGATION */
+.nav a {
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+}
+.nav a.active {
+    background: rgba(0, 220, 165, .18) !important;
+    color: #00e6ad !important;
+    border-left: 3px solid #00e6ad;
+}
+.nav a:not(.active) {
+    background: transparent;
+}
+#api-documentation iframe {
+    display: block;
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="logo-icon">⬡</div>
+  <div class="brand">HACKPREV</div>
+  <div class="nav" style="margin-top:28px">
+    <a class="active" href="#" data-view="dashboard"><span class="nav-icon">⌂</span>Dashboard</a>
+    <a href="#" data-view="simulator"><span class="nav-icon">▶</span>Attack Simulator</a>
+    <a href="#" data-view="protection"><span class="nav-icon">⬡</span>Protection Engine</a>
+    <a href="#" data-view="queue"><span class="nav-icon">☷</span>Queue Monitor</a>
+    <a href="#" data-view="events"><span class="nav-icon">♟</span>Security Events</a>
+    <a href="#" data-view="docs"><span class="nav-icon">▤</span>API Documentation</a>
+    <a href="#" data-view="about"><span class="nav-icon">ⓘ</span>About</a>
+  </div>
+</aside>
+
+<main class="main">
+<header class="topbar">
+  <div>
+    <div class="brandline">HACK<span>PREV</span></div>
+    <div class="tagline">PREVENT THE ATTACK. PROTECT THE FUTURE.</div>
+  </div>
+  <div class="status-pill"><span class="status-dot"></span>System Status: PROTECTED</div>
+  <div class="clock" id="clock">LIVE MONITORING</div>
+</header>
+
+<section class="hero section-anchor" id="dashboard">
+  <div class="eyebrow">● SYSTEM PROTECTION ACTIVE</div>
+  <h1>Security Operations Center</h1>
+  <div class="subtitle">Real-time resource protection and threat monitoring.</div>
+</section>
+
+<section class="cards">
+  <div class="card"><div class="card-icon blue">▤</div><div class="card-label">Total Requests</div><div class="card-value" id="total">0</div><div class="card-foot">All processed requests</div></div>
+  <div class="card"><div class="card-icon green">✓</div><div class="card-label">Accepted Requests</div><div class="card-value green" id="accepted">0</div><div class="card-foot">Successfully processed</div></div>
+  <div class="card"><div class="card-icon red">⛨</div><div class="card-label">Rejected Requests</div><div class="card-value red" id="rejected">0</div><div class="card-foot">Blocked by protection engine</div></div>
+  <div class="card"><div class="card-icon yellow">ϟ</div><div class="card-label">Active Requests</div><div class="card-value yellow" id="active">0</div><div class="card-foot">Currently executing</div></div>
+</section>
+
+<section class="two-col">
+  <div class="panel section-anchor" id="analytics">
+    <div class="panel-head"><div><div class="panel-title">▥ Request Analytics</div><div class="panel-sub">Accepted vs rejected requests</div></div><span class="live">● LIVE</span></div>
+    <div class="chart-wrap"><canvas id="requestChart"></canvas></div>
+  </div>
+  <div class="panel section-anchor" id="protection">
+    <div class="panel-head"><div><div class="panel-title">⬡ Priority Protection</div><div class="panel-sub">Dedicated normal and critical request capacity</div></div><span class="live">● LIVE</span></div>
+    <div class="priority-grid">
+      <div class="priority-card"><h3 class="green">NORMAL ACTIVE</h3><div class="priority-number" id="normalActive">0</div><div class="priority-foot">Limit: <b id="normalLimit">8</b></div><div class="progress"><span id="normalBar"></span></div></div>
+      <div class="priority-card"><h3 class="red">CRITICAL ACTIVE</h3><div class="priority-number" id="criticalActive">0</div><div class="priority-foot">Limit: <b id="criticalLimit">2</b></div><div class="progress"><span id="criticalBar" style="background:var(--red)"></span></div></div>
+      <div class="priority-card"><h3>CRITICAL ACCEPTED</h3><div class="priority-number" id="criticalAccepted">0</div><div class="priority-foot">Accepted critical requests</div></div>
+      <div class="priority-card"><h3>CRITICAL QUEUE</h3><div class="priority-number" id="criticalQueue">0</div><div class="priority-foot">Waiting critical requests</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="panel section-anchor" id="simulator">
+    <div class="panel-head"><div><div class="panel-title">⊕ Attack Simulator</div><div class="panel-sub">Test the protection system with API requests</div></div><span class="live">TEST MODE</span></div>
+    <div class="sim-grid">
+      <div>
+        <div class="field"><label>Request Cost</label><input id="cost" type="number" min="1" max="101" value="5"></div>
+        <div class="field"><label>Priority</label><select id="priority"><option value="normal">Normal</option><option value="critical">Critical</option></select></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="sendRequest()">Send Request ▶</button>
+          <button class="btn btn-secondary" onclick="simulateAttack()">Simulate Attack ϟ</button>
+        </div>
+      </div>
+      <div class="result" id="result"><strong>● READY</strong><br>Protection engine is waiting for a test request.<br>Choose a resource cost and priority to begin.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><div><div class="panel-title">▤ Resource Budget</div><div class="panel-sub">Current 60-second resource window</div></div><span class="live">● LIVE</span></div>
+    <div class="budget-center">
+      <div class="donut" id="donut"><strong id="budgetPercent">0%</strong></div>
+      <div class="budget-text"><b id="budgetUsed">0 / 100</b><br>Resource units used<br><span class="green">◆</span> Remaining: <b id="budgetRemaining">100</b><br>Normal limit: <b id="normalBudget">80</b></div>
+    </div>
+    <div class="progress"><span id="budgetBar"></span></div>
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="panel section-anchor" id="queue">
+    <div class="panel-head"><div><div class="panel-title">☷ Queue Monitor</div><div class="panel-sub">Bounded request queue and concurrency</div></div><span class="live">● LIVE</span></div>
+    <div class="priority-grid">
+      <div class="priority-card"><h3>QUEUED REQUESTS</h3><div class="priority-number" id="queueSize">0</div><div class="priority-foot">Waiting in queue</div></div>
+      <div class="priority-card"><h3>MAX QUEUE CAPACITY</h3><div class="priority-number" id="queueLimit">20</div><div class="priority-foot">Bounded queue limit</div></div>
+      <div class="priority-card"><h3>MAX CONCURRENCY</h3><div class="priority-number" id="concurrency">10</div><div class="priority-foot">Simultaneous execution limit</div></div>
+      <div class="priority-card"><h3>PROTECTION STATUS</h3><div class="priority-number green" style="font-size:20px">ACTIVE</div><div class="priority-foot">Request protection enabled</div></div>
+    </div>
+  </div>
+
+  <div class="panel section-anchor" id="events">
+    <div class="panel-head"><div><div class="panel-title">♟ Security Events</div><div class="panel-sub">Recent protection activity</div></div><span class="live">● LIVE</span></div>
+    <div class="event-list" id="eventList"><div class="event"><span class="event-message">Waiting for security events...</span></div></div>
+  </div>
+</section>
+
+<section class="panel section-anchor" id="about">
+  <div class="panel-title">HACKPREV | Prevention-First API Resource Protection</div>
+  <p class="panel-sub">HACKPREV monitors API resource consumption and applies layered controls including resource-cost validation, burst detection, concurrency limits, bounded queues and reserved critical-request capacity.</p>
+  <p class="panel-sub">Prototype status: local, single-process demonstration. Distributed coordination and production deployment require additional engineering.</p>
+  <a class="small-link" href="#" data-view="docs">Open API Documentation</a>
+</section>
+
+<section class="panel" id="api-documentation" style="display:none">
+  <div class="panel-head">
+    <div>
+      <div class="panel-title">▤ HACKPREV API Documentation</div>
+      <div class="panel-sub">Explore and test the protection API without leaving this application.</div>
+    </div>
+    <span class="live">● API ONLINE</span>
+  </div>
+  <iframe src="/docs" title="HACKPREV API Documentation"
+    style="width:100%;height:750px;border:1px solid #31516b;border-radius:10px;background:white">
+  </iframe>
+</section>
+<footer>
+  <span><b>HACKPREV</b> v2.0 | Prevention-First API Protection System</span>
+  <span>Threats blocked: <b id="footerRejected">0</b> | Protection: <b class="green">ACTIVE</b></span>
+</footer>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let chart;
+let acceptedHistory = [];
+let rejectedHistory = [];
+let labels = [];
+
+function numberValue(data, keys, fallback=0) {
+  for (const key of keys) {
+    if (data[key] !== undefined && data[key] !== null) {
+      const n = Number(data[key]);
+      if (Number.isFinite(n)) return n;
+    }
+  }
+  return fallback;
+}
+
+function initChart() {
+  const ctx = $("requestChart").getContext("2d");
+  chart = new Chart(ctx, {
+    type:"line",
+    data:{
+      labels:labels,
+      datasets:[
+        {label:"Accepted",data:acceptedHistory,borderColor:"#00e6a0",backgroundColor:"rgba(0,230,160,.10)",fill:true,tension:.35,pointRadius:2},
+        {label:"Rejected",data:rejectedHistory,borderColor:"#ff5265",backgroundColor:"rgba(255,82,101,.06)",fill:true,tension:.35,pointRadius:2}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:false,
+      plugins:{legend:{labels:{color:"#c7d9e9"}}},
+      scales:{
+        x:{ticks:{color:"#8da8c0"},grid:{color:"rgba(120,160,190,.10)"}},
+        y:{beginAtZero:true,ticks:{color:"#8da8c0",precision:0},grid:{color:"rgba(120,160,190,.10)"}}
+      }
+    }
+  });
+}
+
+function updateChart(a,r) {
+  labels.push(new Date().toLocaleTimeString());
+  acceptedHistory.push(a);
+  rejectedHistory.push(r);
+  if(labels.length>15){labels.shift();acceptedHistory.shift();rejectedHistory.shift();}
+  if(chart) chart.update();
+}
+
+async function refreshDashboard() {
+  try {
+    const response = await fetch("/api/security/stats",{cache:"no-store"});
+    if(!response.ok) throw new Error("Stats API returned "+response.status);
+    const s = await response.json();
+
+    const accepted = numberValue(s,["accepted_requests","accepted"]);
+    const rejected = numberValue(s,["rejected_requests","rejected"]);
+    const active = numberValue(s,["active_requests","active"]);
+    const total = numberValue(s,["total_requests","total"],accepted+rejected);
+
+    $("total").textContent=total;
+    $("accepted").textContent=accepted;
+    $("rejected").textContent=rejected;
+    $("active").textContent=active;
+    $("footerRejected").textContent=rejected;
+
+    const na=numberValue(s,["normal_active"]);
+    const ca=numberValue(s,["critical_active"]);
+    const nl=numberValue(s,["normal_concurrent_limit"],8);
+    const cl=numberValue(s,["critical_concurrent_limit"],2);
+    $("normalActive").textContent=na;
+    $("criticalActive").textContent=ca;
+    $("normalLimit").textContent=nl;
+    $("criticalLimit").textContent=cl;
+    $("normalBar").style.width=Math.min(100,na/Math.max(1,nl)*100)+"%";
+    $("criticalBar").style.width=Math.min(100,ca/Math.max(1,cl)*100)+"%";
+    $("criticalAccepted").textContent=numberValue(s,["critical_requests","critical_accepted"]);
+    $("criticalQueue").textContent=numberValue(s,["critical_queued","critical_queue"]);
+
+    const used=numberValue(s,["used_budget"]);
+    const max=numberValue(s,["max_budget","max_resource_budget"],100);
+    const pct=max>0?Math.min(100,used/max*100):0;
+    $("budgetUsed").textContent=used+" / "+max;
+    $("budgetRemaining").textContent=Math.max(0,max-used);
+    $("budgetPercent").textContent=Math.round(pct)+"%";
+    $("donut").style.background="conic-gradient(var(--green) "+pct*3.6+"deg,#17364a 0deg)";
+    $("budgetBar").style.width=pct+"%";
+    $("normalBudget").textContent=numberValue(s,["normal_budget_limit"],Math.max(0,max-20));
+
+    $("queueSize").textContent=numberValue(s,["queue_size","queued_requests"]);
+    $("queueLimit").textContent=numberValue(s,["max_queue_size"],20);
+    $("concurrency").textContent=numberValue(s,["max_concurrent","max_concurrent_requests"],10);
+
+    updateChart(accepted,rejected);
+  } catch(e) {
+    $("result").innerHTML="<strong class='red'>● CONNECTION ERROR</strong><br>Could not load statistics. Check that the FastAPI server is running.";
+  }
+}
+
+async function refreshEvents() {
+  try {
+    const response=await fetch("/api/security/events",{cache:"no-store"});
+    if(!response.ok) return;
+    const data=await response.json();
+    const events=data.events||[];
+    if(!events.length){
+      $("eventList").innerHTML='<div class="event"><span class="event-message">No security events recorded yet.</span><span class="tag info">INFO</span></div>';
+      return;
+    }
+    $("eventList").innerHTML=events.slice(-7).reverse().map(e=>{
+      const type=String(e.event_type||e.type||"EVENT");
+      const msg=String(e.message||"Security event");
+      const time=e.timestamp?new Date(e.timestamp).toLocaleTimeString():"Recent";
+      const blocked=String(e.status||"").toUpperCase()==="BLOCKED";
+      const warning=/BURST|ABUSE|QUEUE|BLOCK/i.test(type+" "+msg);
+      const tag=blocked?"BLOCKED":warning?"WARNING":"INFO";
+      const cls=blocked?"":warning?"warning":"info";
+      return '<div class="event"><span class="event-time">'+time+'</span><span class="event-message"></span><span class="tag '+cls+'">'+tag+'</span></div>';
+    }).join("");
+    const nodes=$("eventList").querySelectorAll(".event-message");
+    events.slice(-7).reverse().forEach((e,i)=>{nodes[i].textContent=e.message||e.event_type||"Security event";});
+  } catch(e) {}
+}
+
+async function sendRequest() {
+  const cost=parseInt($("cost").value,10);
+  const priority=$("priority").value;
+  if(!Number.isFinite(cost)||cost<1){$("result").innerHTML="<strong class='red'>Invalid cost</strong><br>Enter a resource cost of at least 1.";return;}
+  $("result").innerHTML="<strong>● PROCESSING</strong><br>Sending request to HACKPREV protection engine...";
+  try {
+    const response=await fetch("/api/demo?cost="+encodeURIComponent(cost)+"&priority="+encodeURIComponent(priority));
+    const data=await response.json();
+    $("result").innerHTML=response.ok
+      ? "<strong>✓ REQUEST SUCCESSFUL</strong><br>Status: "+data.status+"<br>Cost: "+cost+"<br>Priority: "+priority+"<br>"+(data.message||"Request processed")
+      : "<strong class='red'>✕ REQUEST BLOCKED</strong><br>Status: "+(data.status||response.status)+"<br>"+(data.message||"Blocked by protection engine");
+  } catch(e) {
+    $("result").innerHTML="<strong class='red'>Connection error</strong><br>Check the server.";
+  }
+  await refreshDashboard();
+  await refreshEvents();
+}
+
+async function simulateAttack() {
+  $("result").innerHTML="<strong class='yellow'>ϟ ATTACK SIMULATION RUNNING</strong><br>Sending 35 concurrent test requests to the protection engine...";
+  const jobs=Array.from({length:35},()=>fetch("/api/demo?cost=1&priority=normal").then(async r=>({ok:r.ok,data:await r.json()})).catch(()=>({ok:false,data:{message:"Connection error"}})));
+  const results=await Promise.all(jobs);
+  const ok=results.filter(x=>x.ok).length;
+  const blocked=results.length-ok;
+  $("result").innerHTML="<strong>✓ SIMULATION COMPLETED</strong><br>Total test requests: "+results.length+"<br>Accepted: <span class='green'>"+ok+"</span><br>Blocked: <span class='red'>"+blocked+"</span><br>Multiple protection controls may contribute to blocking.";
+  await refreshDashboard();
+  await refreshEvents();
+}
+
+$("clock").textContent="LIVE MONITORING · "+new Date().toLocaleString();
+initChart();
+refreshDashboard();
+refreshEvents();
+setInterval(refreshDashboard,2000);
+setInterval(refreshEvents,3000);
+setInterval(()=>$("clock").textContent="LIVE MONITORING · "+new Date().toLocaleTimeString(),1000);
+</script>
+<script>
+/* ==========================================
+   HACKPREV VIRTUAL SCREEN NAVIGATION
+   ========================================== */
+
+(function () {
+
+    function initializeHackPrevNavigation() {
+
+        const main = document.querySelector(".main");
+        if (!main) return;
+
+        const navLinks = document.querySelectorAll(".nav a[data-view]");
+
+        const hero = document.getElementById("dashboard");
+        const cards = main.querySelector(".cards");
+        const twoCols = main.querySelectorAll(":scope > .two-col");
+
+        const analytics = document.getElementById("analytics");
+        const protection = document.getElementById("protection");
+        const simulator = document.getElementById("simulator");
+        const queue = document.getElementById("queue");
+        const events = document.getElementById("events");
+        const about = document.getElementById("about");
+        const docs = document.getElementById("api-documentation");
+
+        const budget = twoCols[1]
+            ? twoCols[1].querySelector(".panel:not(#simulator)")
+            : null;
+
+        function show(element, visible) {
+            if (element) {
+                element.style.display = visible ? "" : "none";
+            }
+        }
+
+        function hideAll() {
+            show(hero, false);
+            show(cards, false);
+
+            twoCols.forEach(function (section) {
+                show(section, false);
+            });
+
+            show(analytics, false);
+            show(protection, false);
+            show(simulator, false);
+            show(budget, false);
+            show(queue, false);
+            show(events, false);
+            show(about, false);
+            show(docs, false);
+        }
+
+        function openView(view) {
+
+            hideAll();
+
+            navLinks.forEach(function (link) {
+                link.classList.toggle(
+                    "active",
+                    link.dataset.view === view
+                );
+            });
+
+            if (view === "dashboard") {
+                show(hero, true);
+                show(cards, true);
+                show(twoCols[0], true);
+                show(analytics, true);
+                show(twoCols[1], true);
+                show(budget, true);
+            }
+
+            else if (view === "simulator") {
+                show(twoCols[1], true);
+                show(simulator, true);
+            }
+
+            else if (view === "protection") {
+                show(twoCols[0], true);
+                show(protection, true);
+            }
+
+            else if (view === "queue") {
+                show(twoCols[2], true);
+                show(queue, true);
+            }
+
+            else if (view === "events") {
+                show(twoCols[2], true);
+                show(events, true);
+            }
+
+            else if (view === "about") {
+                show(about, true);
+            }
+
+            else if (view === "docs") {
+                show(docs, true);
+            }
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        }
+
+        navLinks.forEach(function (link) {
+            link.addEventListener("click", function (event) {
+                event.preventDefault();
+                openView(link.dataset.view);
+            });
+        });
+
+        // Also handle the documentation link inside About.
+        document.querySelectorAll('[data-view="docs"]').forEach(function (link) {
+            link.addEventListener("click", function (event) {
+                event.preventDefault();
+                openView("docs");
+            });
+        });
+
+        openView("dashboard");
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener(
+            "DOMContentLoaded",
+            initializeHackPrevNavigation
+        );
+    } else {
+        initializeHackPrevNavigation();
+    }
+
+})();
+</script>
+</body>
+</html>
+

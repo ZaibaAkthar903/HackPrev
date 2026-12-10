@@ -1,0 +1,277 @@
+﻿from fastapi import FastAPI, Request, Query
+from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+from contextlib import asynccontextmanager
+from pathlib import Path
+import asyncio
+
+from security_engine import security_engine
+
+BASE_DIR = Path(__file__).resolve().parent
+TEMPLATE_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("================================")
+    print("       HACKPREV SECURITY")
+    print(" Prevention-First API Protection")
+    print("================================")
+    print("Dashboard: http://127.0.0.1:8000/")
+    print("Sample:    http://127.0.0.1:8000/sample")
+    print("API Docs:  http://127.0.0.1:8000/docs")
+    yield
+    print("HACKPREV server stopped.")
+
+
+app = FastAPI(
+    title="HACKPREV",
+    description="Prevention-First API Resource Protection System",
+    version="3.0",
+    lifespan=lifespan
+)
+
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+def load_dashboard():
+    html_path = TEMPLATE_DIR / "dashboard.html"
+
+    if not html_path.exists():
+        return HTMLResponse(
+            "<h1>HACKPREV</h1><p>Dashboard file not found.</p>",
+            status_code=500
+        )
+
+    html = html_path.read_text(encoding="utf-8")
+
+    # Live threat reasoning panel
+    reasoning_panel = """
+    <section class="panel" id="hackprev-reasoning"
+      style="margin:24px 0;padding:24px;background:#101f32;
+      border:1px solid #31516b;border-radius:14px;color:#edf5ff">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 7px;color:#63e6b5">THREAT REASONING ENGINE</h2>
+          <p style="margin:0;color:#9eb2c9">Evidence-based security analysis</p>
+        </div>
+        <span id="hp-risk" style="padding:8px 14px;border-radius:20px;
+          background:#174c3d;color:#70edbd">LOW RISK</span>
+      </div>
+      <div style="margin-top:22px">
+        <div style="color:#9eb2c9;font-size:12px">SYSTEM DECISION</div>
+        <h2 id="hp-decision" style="color:#70edbd">WAITING</h2>
+        <p id="hp-summary" style="line-height:1.6">
+          Waiting for incoming requests.
+        </p>
+      </div>
+      <div style="border-top:1px solid #31516b;padding-top:16px;margin-top:16px">
+        <h3 style="color:#63e6b5">WHY DID HACKPREV MAKE THIS DECISION?</h3>
+        <ul id="hp-evidence" style="line-height:2;color:#d7e4f2">
+          <li>No suspicious activity analysed yet.</li>
+        </ul>
+      </div>
+      <div style="color:#829bb4;font-size:12px;margin-top:14px">
+        Last analysis: <span id="hp-time">Not available</span>
+      </div>
+      <button onclick="hpRefreshReasoning()" style="
+        margin-top:18px;padding:11px 17px;background:#0caa7b;
+        border:0;border-radius:7px;color:white;cursor:pointer">
+        Refresh Threat Analysis
+      </button>
+    </section>
+    <script>
+    async function hpRefreshReasoning() {
+      try {
+        const response = await fetch('/api/security/reasoning');
+        const data = await response.json();
+
+        const risk = document.getElementById('hp-risk');
+        const decision = document.getElementById('hp-decision');
+
+        risk.textContent = (data.risk_level || 'LOW') + ' RISK';
+        decision.textContent = data.decision || 'WAITING';
+
+        risk.style.background =
+          data.risk_level === 'HIGH' ? '#642b35' :
+          data.risk_level === 'MEDIUM' ? '#66501f' : '#174c3d';
+
+        risk.style.color =
+          data.risk_level === 'HIGH' ? '#ff9ca5' :
+          data.risk_level === 'MEDIUM' ? '#ffdb83' : '#70edbd';
+
+        decision.style.color =
+          data.decision === 'BLOCKED' ? '#ff818b' : '#70edbd';
+
+        document.getElementById('hp-summary').textContent =
+          data.summary || 'No explanation available.';
+
+        document.getElementById('hp-time').textContent =
+          data.timestamp || 'Not available';
+
+        const list = document.getElementById('hp-evidence');
+        list.innerHTML = '';
+
+        const evidence = data.evidence || [];
+
+        if (evidence.length === 0) {
+          const item = document.createElement('li');
+          item.textContent = 'No additional evidence available.';
+          list.appendChild(item);
+        } else {
+          evidence.forEach(function(reason) {
+            const item = document.createElement('li');
+            item.textContent = reason;
+            list.appendChild(item);
+          });
+        }
+      } catch (error) {
+        document.getElementById('hp-summary').textContent =
+          'Unable to retrieve reasoning data. Check the server.';
+      }
+    }
+
+    hpRefreshReasoning();
+    setInterval(hpRefreshReasoning, 2000);
+    </script>
+    """
+
+    if 'id="hackprev-reasoning"' not in html:
+        html = html.replace("</main>", reasoning_panel + "\n</main>")
+
+    return HTMLResponse(content=html)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def home():
+    return load_dashboard()
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def dashboard():
+    return load_dashboard()
+
+
+@app.get("/sample")
+async def sample_store():
+    sample_file = BASE_DIR / "sample_app" / "index.html"
+    if not sample_file.exists():
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Sample Store page not found"}
+        )
+    return FileResponse(str(sample_file), media_type="text/html")
+
+
+@app.get("/api/demo")
+async def demo_api(
+    request: Request,
+    cost: int = 5,
+    priority: str = "normal",
+    email: str = None
+):
+    # Actual connection IP. Do not trust a client-supplied IP header.
+    source_ip = request.client.host if request.client else "unknown"
+
+    accepted, message = await security_engine.check_and_acquire(
+        cost=cost,
+        priority=priority,
+        email=email,
+        source_ip=source_ip
+    )
+
+    if not accepted:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "status": "BLOCKED",
+                "message": message,
+                "reasoning": security_engine.get_reasoning()
+            }
+        )
+
+    try:
+        await asyncio.sleep(3)
+        return {
+            "status": "SUCCESS",
+            "message": "Request safely processed",
+            "resource_cost": cost,
+            "priority": priority,
+            "reasoning": security_engine.get_reasoning()
+        }
+    finally:
+        await security_engine.release(priority)
+
+
+@app.get("/api/security/stats")
+async def security_stats():
+    stats = security_engine.get_stats()
+    stats["cpu_usage"] = "Monitoring unavailable"
+    stats["memory_usage"] = "Monitoring unavailable"
+    stats["protection_status"] = "ACTIVE"
+    return stats
+
+
+@app.get("/api/security/events")
+async def security_events():
+    events = security_engine.get_events()
+    return {"total_events": len(events), "events": events}
+
+
+@app.get("/api/security/reasoning")
+async def security_reasoning():
+    return security_engine.get_reasoning()
+
+
+@app.post("/api/security/simulate-identity-rotation")
+async def simulate_identity_rotation(
+    count: int = Query(12, ge=1, le=20)
+):
+    results = []
+
+    for i in range(1, count + 1):
+        email = "attacker{}@example.test".format(i)
+        # Documentation-only TEST-NET addresses, not real attacker IPs.
+        simulated_ip = "192.0.2.{}".format(i)
+
+        accepted, message = await security_engine.check_and_acquire(
+            cost=1,
+            priority="normal",
+            email=email,
+            source_ip=simulated_ip
+        )
+
+        results.append({
+            "email": email,
+            "simulated_ip": simulated_ip,
+            "status": "ACCEPTED" if accepted else "BLOCKED",
+            "message": message
+        })
+
+        if accepted:
+            await security_engine.release("normal")
+
+    return {
+        "simulation": "IDENTITY_AND_IP_ROTATION",
+        "requests_sent": count,
+        "results": results,
+        "reasoning": security_engine.get_reasoning()
+    }
+
+
+@app.post("/api/security/reset")
+async def reset_security_stats():
+    result = await security_engine.reset_stats()
+    if result["status"] == "ERROR":
+        return JSONResponse(status_code=409, content=result)
+    return result
+
+
+@app.get("/api/health")
+async def health():
+    return {
+        "status": "HEALTHY",
+        "system": "HACKPREV",
+        "protection": "ACTIVE"
+    }

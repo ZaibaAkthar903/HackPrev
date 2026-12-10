@@ -1,0 +1,277 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sample Store | HACKPREV Protected</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#081321;
+    color:#edf5ff;
+}
+header{
+    padding:22px 7%;
+    background:#101f32;
+    border-bottom:1px solid #263c54;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+}
+.logo{font-size:24px;font-weight:bold;color:#5de5b4}
+.logo span{color:white}
+header a{color:#6edbb9;text-decoration:none}
+.container{max-width:1050px;margin:35px auto;padding:20px}
+.hero{margin-bottom:28px}
+.hero h1{font-size:34px;margin-bottom:8px}
+.hero p{color:#9eb2c9;line-height:1.6}
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:22px;
+}
+.panel{
+    background:#112238;
+    border:1px solid #29435e;
+    border-radius:15px;
+    padding:24px;
+}
+.panel h2{margin-top:0}
+label{display:block;margin:17px 0 8px;color:#b6c8dc}
+input,select{
+    width:100%;
+    padding:13px;
+    border-radius:8px;
+    border:1px solid #38536e;
+    background:#091727;
+    color:white;
+    font-size:15px;
+}
+button{
+    margin-top:20px;
+    width:100%;
+    padding:14px;
+    border:0;
+    border-radius:8px;
+    background:#10b981;
+    color:#061b18;
+    font-weight:bold;
+    font-size:16px;
+    cursor:pointer;
+}
+button:disabled{opacity:.5;cursor:wait}
+.result{
+    margin-top:20px;
+    padding:17px;
+    border-radius:9px;
+    background:#091727;
+    border:1px solid #29435e;
+    min-height:100px;
+    line-height:1.6;
+    overflow-wrap:anywhere;
+}
+.accepted{color:#55e5aa}
+.blocked{color:#ff737e}
+.waiting{color:#ffd36b}
+.stats{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:12px;
+    margin-top:20px;
+}
+.stat{
+    padding:18px 10px;
+    background:#091727;
+    border-radius:9px;
+    text-align:center;
+}
+.stat strong{display:block;font-size:26px;margin-bottom:7px}
+.stat small{color:#9eb2c9}
+footer{text-align:center;color:#8499b1;padding:30px}
+@media(max-width:700px){
+    .grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .hero h1{font-size:27px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">SAMPLE<span> STORE</span></div>
+    <a href="/">← HACKPREV Dashboard</a>
+</header>
+
+<div class="container">
+
+    <div class="hero">
+        <h1>Welcome to Sample Store</h1>
+        <p>
+            This is a separate demo application connected to the
+            HACKPREV API. Requests are checked by HACKPREV before
+            this demo marks them as processed.
+        </p>
+    </div>
+
+    <div class="grid">
+
+        <div class="panel">
+            <h2>Protected API Request</h2>
+
+            <label>Resource Cost</label>
+            <input id="cost" type="number" min="1" max="101" value="5">
+
+            <label>Request Priority</label>
+            <select id="priority">
+                <option value="normal">Normal</option>
+                <option value="critical">Critical</option>
+            </select>
+
+            <button id="sendButton" onclick="sendProtectedRequest()">
+                Send Protected Request
+            </button>
+
+            <div class="result" id="result">
+                <span class="waiting">● READY</span><br>
+                Waiting for your first request.
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Connection Status</h2>
+            <div class="result">
+                <span class="accepted">● HACKPREV API CONNECTED</span>
+                <p>API: /api/demo</p>
+                <p>Protection: Enabled</p>
+                <p>Application: Sample Store</p>
+            </div>
+
+            <h3>Live Protection Statistics</h3>
+
+            <div class="stats">
+                <div class="stat">
+                    <strong id="total">0</strong>
+                    <small>Total</small>
+                </div>
+                <div class="stat">
+                    <strong id="accepted">0</strong>
+                    <small>Accepted</small>
+                </div>
+                <div class="stat">
+                    <strong id="rejected">0</strong>
+                    <small>Blocked</small>
+                </div>
+            </div>
+
+            <button onclick="loadStats()" style="background:#294c69;color:white">
+                Refresh Statistics
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<footer>
+    HACKPREV Integration Demonstration |
+    PREVENT THE ATTACK. PROTECT THE FUTURE.
+</footer>
+
+<script>
+
+async function sendProtectedRequest() {
+
+    const button = document.getElementById("sendButton");
+    const result = document.getElementById("result");
+
+    const cost = document.getElementById("cost").value;
+    const priority = document.getElementById("priority").value;
+
+    if (!cost || Number(cost) < 1) {
+        result.innerHTML = '<span class="blocked">Enter a valid resource cost.</span>';
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Checking with HACKPREV...";
+
+    result.innerHTML =
+        '<span class="waiting">● REQUEST SENT TO HACKPREV</span><br>' +
+        'Protection engine is checking this request...';
+
+    try {
+
+        const response = await fetch(
+            "/api/demo?cost=" + encodeURIComponent(cost) +
+            "&priority=" + encodeURIComponent(priority)
+        );
+
+        const data = await response.json();
+
+        if (response.ok && data.status === "SUCCESS") {
+
+            result.innerHTML =
+                '<span class="accepted"><b>✓ REQUEST ACCEPTED</b></span><br>' +
+                'HACKPREV approved this request.<br>' +
+                'Resource Cost: ' + data.resource_cost + '<br>' +
+                'Priority: ' + data.priority + '<br>' +
+                'Message: ' + data.message;
+
+        } else {
+
+            result.innerHTML =
+                '<span class="blocked"><b>✕ REQUEST BLOCKED</b></span><br>' +
+                'HTTP Status: ' + response.status + '<br>' +
+                'Reason: ' + (data.message || "Protection engine rejected request");
+
+        }
+
+    } catch (error) {
+
+        result.innerHTML =
+            '<span class="blocked">Connection error: ' +
+            error.message + '</span><br>' +
+            'Check whether the HACKPREV server is running.';
+
+    }
+
+    button.disabled = false;
+    button.textContent = "Send Protected Request";
+
+    loadStats();
+}
+
+
+async function loadStats() {
+
+    try {
+
+        const response = await fetch("/api/security/stats");
+        const data = await response.json();
+
+        document.getElementById("total").textContent =
+            data.total_requests ?? 0;
+
+        document.getElementById("accepted").textContent =
+            data.accepted_requests ?? 0;
+
+        document.getElementById("rejected").textContent =
+            data.rejected_requests ?? 0;
+
+    } catch (error) {
+        console.log("Statistics unavailable:", error);
+    }
+}
+
+loadStats();
+setInterval(loadStats, 3000);
+
+</script>
+
+</body>
+</html>
