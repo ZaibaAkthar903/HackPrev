@@ -79,8 +79,13 @@ def load_dashboard():
    document.getElementById('hq-wait-count').textContent=data.waiting_count;
    const active=document.getElementById('hq-active-list');
    const waiting=document.getElementById('hq-wait-list');
+<<<<<<< HEAD
    active.innerHTML=data.active_requests.length?data.active_requests.map(x=>'<div class="hq-row"><b>'+safe(x.request_id)+'</b><span class="hq-green">PROCESSING · '+safe(x.priority)+'</span></div>').join(''):'No active requests';
    waiting.innerHTML=data.waiting_requests.length?data.waiting_requests.map(x=>'<div class="hq-row"><b>'+safe(x.request_id)+'</b><span class="hq-yellow">WAITING · #'+safe(x.position)+'</span></div>').join(''):'No requests waiting';
+=======
+   active.innerHTML=data.active_requests.length?data.active_requests.map(x=>'<div class=\"hq-row\"><b>'+safe(x.request_id)+'</b><span class=\"hq-green\">PROCESSING · '+safe(x.priority)+'</span></div>').join(''):'No active requests';
+   waiting.innerHTML=data.waiting_requests.length?data.waiting_requests.map(x=>'<div class=\"hq-row\"><b>'+safe(x.request_id)+'</b><span class=\"hq-yellow\">WAITING · #'+safe(x.position)+'</span></div>').join(''):'No requests waiting';
+>>>>>>> 30eca15ab4de9538843ec3a6a46cfe32af9497b0
    document.getElementById('hq-updated').textContent='Live update: '+new Date().toLocaleTimeString();
   }catch(error){
    document.getElementById('hq-updated').textContent='Queue monitor reconnecting...';
@@ -207,3 +212,7 @@ async def health():
         "service": "HACKPREV",
         "queue": security_engine.get_queue_status()
     }
+<<<<<<< HEAD
+=======
+}
+>>>>>>> 30eca15ab4de9538843ec3a6a46cfe32af9497b0
